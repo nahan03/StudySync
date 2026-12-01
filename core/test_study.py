@@ -30,6 +30,13 @@ class StudyPageTests(TestCase):
                        'id="st-focus-sound"', 'id="st-preset-save"', 'js/study.js', 'css/tree_overlay.css'):
             self.assertIn(marker, html, marker)
 
+    def test_stats_and_schedule_have_their_painted_scenes(self):
+        self.client.force_login(self.user)
+        for name, scene in (('stats', 'greenhouse'), ('schedule', 'clock')):
+            html = self.client.get(reverse(name)).content.decode()
+            self.assertIn('id="st-scene" data-scene="%s"' % scene, html, name)
+            self.assertIn('js/tool_scenes.js', html, name)
+
     def test_home_has_single_study_entry_and_no_mode_cards(self):
         self.client.force_login(self.user)
         html = self.client.get(reverse('home')).content.decode()

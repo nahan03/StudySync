@@ -5,7 +5,7 @@
  *   TreeGrow.mount(canvas, () => opts)                           animate a canvas (wind, growth changes); returns { stop }
  *
  * kinds come from TreeArt.getTreeForSubject(): oak, maple, autumn, blossom, lotus, cyber, conifer,
- * palm, bamboo, cactus, fern, crystal, sprout.
+ * palm, bamboo, cactus, fern, crystal, willow, ginkgo, sprout.
  */
 (function () {
   'use strict';
@@ -32,6 +32,8 @@
     bamboo:  { form: 'bamboo', trunk: [128, 176, 66], leaves: [[60, 120, 40], [96, 168, 56], [150, 206, 90]] },
     cactus:  { form: 'cactus', trunk: [62, 140, 82], leaves: [[44, 112, 66], [62, 140, 82], [110, 190, 120]] },
     crystal: { form: 'crystal', trunk: [58, 56, 74], leaves: [[58, 72, 170], [104, 138, 232], [196, 220, 255]], grass: [[52, 104, 52], [84, 148, 70]] },
+    willow:  { form: 'broad', trunk: [106, 82, 54], leaves: [[78, 122, 46], [122, 164, 62], [180, 208, 106]], spread: 0.78, size: 0.8, weep: true },
+    ginkgo:  { form: 'broad', trunk: [94, 70, 48], leaves: [[104, 140, 30], [162, 184, 44], [212, 206, 74]], spread: 0.58, size: 0.85, fan: true },
     fern:    { form: 'bush', trunk: [60, 90, 40], leaves: [[34, 104, 52], [64, 150, 76], [124, 202, 112]] },
     sprout:  { form: 'broad', trunk: [86, 60, 40], leaves: [[34, 84, 34], [62, 124, 46], [118, 176, 66]], spread: 0.6, size: 1 },
   };
@@ -48,6 +50,8 @@
     g.beginPath();
     if (shape === 'maple') {
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? S * 0.17 : S * 0.46; g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
+    } else if (shape === 'fan') { // ginkgo: a wedge that opens from the stalk, notched in the middle
+      g.moveTo(-S * 0.42, 0); g.lineTo(S * 0.2, -S * 0.4); g.quadraticCurveTo(S * 0.5, -S * 0.22, S * 0.42, -S * 0.03); g.lineTo(S * 0.28, 0); g.lineTo(S * 0.42, S * 0.03); g.quadraticCurveTo(S * 0.5, S * 0.22, S * 0.2, S * 0.4);
     } else if (shape === 'needle') {
       g.ellipse(0, 0, S * 0.46, S * 0.07, 0, 0, TAU);
     } else if (shape === 'round') {
@@ -56,7 +60,7 @@
       g.moveTo(-S * 0.46, 0); g.quadraticCurveTo(-S * 0.1, -S * 0.34, S * 0.46, 0); g.quadraticCurveTo(-S * 0.1, S * 0.34, -S * 0.46, 0);
     }
     g.closePath(); g.fill();
-    if (shape !== 'needle') { g.strokeStyle = rgb(mix(color, [0, 0, 0], 0.4), 0.55); g.lineWidth = 1.1; g.beginPath(); g.moveTo(-S * 0.42, 0); g.lineTo(S * 0.36, 0); g.stroke(); }
+    if (shape !== 'needle' && shape !== 'fan') { g.strokeStyle = rgb(mix(color, [0, 0, 0], 0.4), 0.55); g.lineWidth = 1.1; g.beginPath(); g.moveTo(-S * 0.42, 0); g.lineTo(S * 0.36, 0); g.stroke(); }
     spriteCache.set(key, c); return c;
   }
 
@@ -115,7 +119,7 @@
     const g = o.g, gy = H * 0.92, cx = W / 2, t = o.t || 0, wind = o.wind || 0, dpr = o.dpr || 1, kind = o.kind;
     const gt = clamp((g - 0.06) / 0.94, 0, 1), root = skeleton(kind, o.seed, st);
     const treeH = H * 0.5 * (0.2 + 0.8 * smooth(Math.pow(gt, 0.85))), trunkLen = treeH * 0.42, detail = clamp(o.detail == null ? 1 : o.detail, 0.25, 1);
-    const lg = smooth((gt - 0.28) / 0.62), leafShape = st.maple ? 'maple' : 'broad';
+    const lg = smooth((gt - 0.28) / 0.62), leafShape = st.maple ? 'maple' : st.fan ? 'fan' : 'broad';
     const sprites = st.leaves.map(c => leafSprite(c, leafShape));
     const leaves = [[], [], []], tips = [], r = rng(o.seed + 101);
     const canopyCx = cx, canopyCy = gy - treeH * 0.85, canopyR = treeH * 0.7;
@@ -188,6 +192,17 @@
         for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + pr(); ctx.fillStyle = rgb(c, 0.95); ctx.beginPath(); ctx.arc(fx + Math.cos(a) * fs, fy + Math.sin(a) * fs, fs * 0.75, 0, TAU); ctx.fill(); }
         ctx.fillStyle = 'rgba(255,214,90,.95)'; ctx.beginPath(); ctx.arc(fx, fy, fs * 0.4, 0, TAU); ctx.fill();
       }
+    }
+    if (st.weep && tips.length && lg > 0.05) { // willow: long strands hang from the crown and sway like strings
+      const pr = rng(o.seed + 404), n = Math.min(220, Math.round(tips.length * 6 * detail) + 20);
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(0.8, sz * 0.13); ctx.setLineDash([sz * 0.22, sz * 0.1]);
+      for (let i = 0; i < n; i++) {
+        const tp = tips[Math.floor(pr() * tips.length)], x0 = tp.x + (pr() - 0.5) * tp.rad * 1.3, y0 = tp.y + pr() * tp.rad * 0.3;
+        const len = Math.max(0, Math.min(gy - y0 - H * 0.05, treeH * (0.32 + 0.34 * pr()))) * lg;
+        const sw = (Math.sin(t * 1.1 + i * 0.7) * 0.5 + wind * 0.9 * Math.sin(t * 1.6 + x0 * 0.03)) * len * 0.14;
+        ctx.strokeStyle = rgb(st.leaves[i % 3], 0.95); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x0 + sw * 0.25, y0 + len * 0.55, x0 + sw, y0 + len); ctx.stroke();
+      }
+      ctx.restore();
     }
     // soft sunlight from the upper right over the whole canopy
     if (tips.length && lg > 0.1) { ctx.save(); ctx.globalCompositeOperation = 'source-atop'; const sl = ctx.createRadialGradient(canopyCx + canopyR * 0.5, canopyCy - canopyR * 0.6, 0, canopyCx + canopyR * 0.5, canopyCy - canopyR * 0.6, canopyR * 1.4); sl.addColorStop(0, 'rgba(255,240,180,.22)'); sl.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = sl; ctx.fillRect(0, 0, W, H); ctx.restore(); }

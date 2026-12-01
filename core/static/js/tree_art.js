@@ -10,10 +10,11 @@ const TREE_MAP = [
   { keywords: ['chem', 'periodic', 'molecule', 'reaction', 'element'],          kind: 'bamboo',    name: 'Bamboo'       },
   { keywords: ['phys', 'mechanic', 'force', 'quantum', 'optic', 'wave', 'astronom', 'space'],       kind: 'palm',      name: 'Palm'         },
   { keywords: ['histor', 'civil', '=war', 'ancient', 'medieval', 'politic', 'government', 'social stud'],     kind: 'maple',     name: 'Maple'        },
-  { keywords: ['english', 'literature', 'writing', 'essay', 'grammar', 'lang', 'spanish', 'french', 'german', 'latin', 'chinese', 'japanese', 'arabic', 'hindi'], kind: 'fern',      name: 'Fern'         },
+  { keywords: ['english', 'literature', 'writing', 'essay', 'grammar', 'poet', 'language art'],         kind: 'fern',      name: 'Fern'         },
+  { keywords: ['lang', 'spanish', 'french', 'german', 'latin', 'chinese', 'mandarin', 'japanese', 'korean', 'arabic', 'hindi', 'urdu', 'italian', 'portug', 'russian', 'turkish', 'greek', 'vocab', 'linguist'], kind: 'ginkgo', name: 'Ginkgo' },
   { keywords: ['geo', 'earth', 'climate', 'plate', 'volcano', 'ocean'],         kind: 'cactus',    name: 'Cactus'       },
   { keywords: ['=art', 'design', 'draw', 'paint', 'creative', 'visual', 'drama', 'film', 'photograph', 'theatre'],         kind: 'blossom',   name: 'Blossom'      },
-  { keywords: ['music', 'theory', 'harmony', 'rhythm', 'instrument'],           kind: 'bamboo',    name: 'Bamboo Grove' },
+  { keywords: ['music', 'theory', 'harmony', 'rhythm', 'instrument'],           kind: 'willow',    name: 'Willow'       },
   { keywords: ['computer', 'coding', 'program', 'software', 'data', '=cs', '=it', 'robot', 'cyber', 'engineer'],      kind: 'cyber',     name: 'Cyber Tree'   },
   { keywords: ['econom', 'financ', 'market', 'business', 'account', 'law'],         kind: 'autumn',    name: 'Autumn Oak'   },
   { keywords: ['psychology', 'psych', 'mind', 'behaviour', 'cognitive'],        kind: 'lotus',     name: 'Lotus'        },
@@ -59,6 +60,8 @@ const PAL = {
   conifer: { trunk: '#5A3A22', leaves: ['#1F5A3A', '#2A7A4E', '#46A874'] },
   fern:    { trunk: '#5A4A30', leaves: ['#2F7A3A', '#4AA050', '#86D072'] },
   crystal: { trunk: '#3A3848', leaves: ['#3A48AA', '#688AE8', '#C4DCFF'] },
+  willow:  { trunk: '#6A5236', leaves: ['#4E7A2E', '#7AA43E', '#B4D06A'] },
+  ginkgo:  { trunk: '#5E4630', leaves: ['#8AA628', '#C2CC3A', '#EEE27A'] },
 };
 
 function broadleaf(kind, r) {
@@ -167,6 +170,37 @@ function crystal(r) {
   return s;
 }
 
+/* Music: a weeping willow, long strands hanging like strings, with a couple of notes in the air */
+function willow(r) {
+  const p = PAL.willow, L = p.leaves;
+  let s = `<path d="M45 136 C47 116 44 100 47 84 L54 84 C55 100 53 116 56 136 Z" fill="${p.trunk}"/>` +
+          `<path d="M50 92 Q38 70 26 58 M50 88 Q62 68 76 58 M50 86 Q50 60 50 40" stroke="${p.trunk}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+  s += `<ellipse cx="50" cy="48" rx="34" ry="20" fill="${L[0]}"/><ellipse cx="46" cy="42" rx="24" ry="13" fill="${L[1]}"/>`;
+  for (let i = 0; i < 23; i++) {
+    const x0 = 18 + i * 3 + (r() - .5) * 2, y0 = 44 + Math.abs(i - 11) * .9 + r() * 4, len = 52 + r() * 34 - Math.abs(i - 11) * 1.7, sw = (r() - .5) * 6;
+    s += `<path d="M${f1(x0)} ${f1(y0)} Q${f1(x0 + sw)} ${f1(y0 + len * .5)} ${f1(x0 + sw * .6)} ${f1(Math.min(132, y0 + len))}" stroke="${L[i % 3]}" stroke-width="${f1(1.5 + r() * 1)}" stroke-linecap="round" fill="none" opacity=".92"/>`;
+  }
+  s += `<g fill="#E8C24A" opacity=".85"><circle cx="82" cy="34" r="2.6"/><rect x="83.6" y="22" width="1.2" height="12"/><path d="M84.8 22 Q89 24 88 28" stroke="#E8C24A" stroke-width="1.2" fill="none"/>` +
+       `<circle cx="17" cy="26" r="2.2"/><circle cx="24" cy="24" r="2.2"/><rect x="18.4" y="14" width="1" height="12"/><rect x="25.4" y="12" width="1" height="12"/><rect x="18.4" y="12" width="8" height="2.2"/></g>`;
+  return s;
+}
+
+/* Languages: a ginkgo, its crown made of little fan-shaped leaves */
+function ginkgo(r) {
+  const p = PAL.ginkgo, L = p.leaves;
+  let s = `<path d="M46 136 C47 112 46 96 47 78 L53 78 C54 96 53 112 54 136 Z" fill="${p.trunk}"/>` +
+          `<path d="M50 104 Q38 92 30 80 M50 96 Q63 86 70 74 M50 84 Q44 64 40 50 M50 80 Q58 60 62 46" stroke="${p.trunk}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+  const fan = (x, y, a, z, c) => {
+    const rad = d => (a + d) * Math.PI / 180, pt = (d, l) => `${f1(x + Math.sin(rad(d)) * l)},${f1(y - Math.cos(rad(d)) * l)}`;
+    return `<path d="M${f1(x)},${f1(y)} L${pt(-34, z)} Q${pt(-12, z * 1.22)} ${pt(0, z * .86)} Q${pt(12, z * 1.22)} ${pt(34, z)} Z" fill="${c}"/>`;
+  };
+  [[50, 52, 30], [32, 70, 20], [68, 66, 20], [42, 36, 16], [60, 34, 16]].forEach(([cx, cy, rad]) => {
+    const n = Math.round(rad * 1.3);
+    for (let k = 0; k < n; k++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad; s += fan(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .8, (r() - .5) * 120, 5 + r() * 3.5, L[Math.floor(r() * 3)]); }
+  });
+  return s;
+}
+
 function sprout() {
   return `<path d="M50 136 Q49 118 50 100" stroke="#5BAA45" stroke-width="3.2" fill="none" stroke-linecap="round"/>` +
          `<ellipse cx="40" cy="104" rx="11" ry="6" transform="rotate(-28 40 104)" fill="#7DC04A"/><ellipse cx="60" cy="98" rx="11" ry="6" transform="rotate(28 60 98)" fill="#5FA83A"/>`;
@@ -183,6 +217,8 @@ function treeSvg(kind, seed) {
     case 'fern':    body = fern(kind, r); break;
     case 'lotus':   body = lotus(r); break;
     case 'crystal': body = crystal(r); break;
+    case 'willow':  body = willow(r); break;
+    case 'ginkgo':  body = ginkgo(r); break;
     case 'sprout':  body = sprout(); break;
     default:        body = broadleaf(kind, r);
   }

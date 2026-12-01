@@ -33,7 +33,7 @@
     <meta name="ss-page-css-start">
     {% block extra_css %}{% endblock %}
     <meta name="ss-page-css-end">
-    <link rel="stylesheet" href="{% static 'css/lamp.css' %}?v=16">
+    <link rel="stylesheet" href="{% static 'css/lamp.css' %}?v=17">
     <script>
     window.ssReady = function ssReady(fn) {
       if (document.readyState === 'loading') {
@@ -46,8 +46,8 @@
     {% if sync_payload %}{{ sync_payload|json_script:"server-session-history" }}{% endif %}
     <script src="{% static 'js/sync.js' %}?v=3"></script>
     <script>window.ssApplyTheme && window.ssApplyTheme();</script>
-    <script src="{% static 'js/tree_art.js' %}?v=2"></script>
-    <script src="{% static 'js/tree_grow.js' %}?v=2"></script>
+    <script src="{% static 'js/tree_art.js' %}?v=3"></script>
+    <script src="{% static 'js/tree_grow.js' %}?v=3"></script>
 
 </head>
 

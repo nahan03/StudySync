@@ -2,6 +2,8 @@
      Flashcards  -> night train   (tap the card stack to flip a card)
      Practice    -> rainy exam hall (tap a green lamp to switch it)
      Library     -> owl library   (the owl watches your mouse; tap it to open the coach)
+     Stats       -> night greenhouse (a pot per subject, grown by your hours; tap a pot or the red valve)
+     Schedule    -> inside the clock tower (tap the gears, the bell, or the brass dial for today's plan)
      Study page  -> rainy night café, when chosen in Appearance (tap the espresso machine). Every few minutes it
                     drifts to another view of the café (cafe_views.js); the button in the corner skips ahead.
    Drawn on <canvas id="st-scene">: data-scene picks the scene, or the Study background "cafe". */
@@ -116,6 +118,17 @@
         var at = kind === 'steam' ? now + 1.9 : now;
         [2900, 4300, 6100].forEach(function (f, k) { var o = actx.createOscillator(), gg = actx.createGain(); o.frequency.value = f; gg.gain.setValueAtTime(.14 / (k + 1), at); gg.gain.exponentialRampToValueAtTime(.0001, at + .45); o.connect(gg); gg.connect(out); o.start(at); o.stop(at + .5); });
       }
+      if (kind === 'mist') {
+        var ml = .9, mb = actx.createBuffer(1, Math.floor(actx.sampleRate * ml), actx.sampleRate), md = mb.getChannelData(0);
+        for (var mi = 0; mi < md.length; mi++) md[mi] = Math.random() * 2 - 1;
+        var ms = actx.createBufferSource(); ms.buffer = mb; var mf = actx.createBiquadFilter(); mf.type = 'bandpass'; mf.frequency.value = 5200; mf.Q.value = .7;
+        var mg = actx.createGain(); mg.gain.setValueAtTime(0, now); mg.gain.linearRampToValueAtTime(.32, now + .05); mg.gain.exponentialRampToValueAtTime(.001, now + ml);
+        ms.connect(mf); mf.connect(mg); mg.connect(out); ms.start(now); ms.stop(now + ml);
+      }
+      if (kind === 'bell') {   /* a bronze bell: a few inharmonic partials that ring out slowly */
+        [[392, .3, 4], [784, .16, 3], [941, .12, 2.6], [1176, .08, 2], [1568, .05, 1.4]].forEach(function (p) { var o = actx.createOscillator(), gg = actx.createGain(); o.frequency.value = p[0]; gg.gain.setValueAtTime(p[1], now); gg.gain.exponentialRampToValueAtTime(.0001, now + p[2]); o.connect(gg); gg.connect(out); o.start(now); o.stop(now + p[2] + .1); });
+      }
+      if (kind === 'tick') { [0, .16, .32].forEach(function (d) { var o = actx.createOscillator(), gg = actx.createGain(); o.type = 'square'; o.frequency.value = 1900; gg.gain.setValueAtTime(.05, now + d); gg.gain.exponentialRampToValueAtTime(.0001, now + d + .03); o.connect(gg); gg.connect(out); o.start(now + d); o.stop(now + d + .05); }); }
       if (kind === 'buzz') { var o2 = actx.createOscillator(), g2 = actx.createGain(); o2.type = 'sawtooth'; o2.frequency.value = 118; g2.gain.setValueAtTime(.06, now); g2.gain.exponentialRampToValueAtTime(.0001, now + .45); o2.connect(g2); g2.connect(out); o2.start(now); o2.stop(now + .5); }
     } catch (e) { /* no sound available */ }
   }
@@ -1092,10 +1105,266 @@
     hover: function (s, px, py) { return s.v === 0 && s.fade <= 0 && CAFE_IN.hover(s.inner, px, py); }
   };
 
+  /* a paper speech bubble pointing at (ax, ay) */
+  function bubble(x, ax, ay, lines, al) {
+    x.save(); x.globalAlpha = al; x.font = '700 ' + Math.round(17 * S) + 'px Caveat, Kalam, cursive';
+    var tw = 0; lines.forEach(function (l) { tw = Math.max(tw, x.measureText(l).width); }); tw += 26 * S;
+    var th = lines.length * 21 * S + 16 * S, bx = Math.max(8, Math.min(W - tw - 8, ax - tw / 2)), by = Math.max(8, ay - th - 16 * S);
+    x.fillStyle = 'rgba(0,0,0,.35)'; rr(x, bx + 3 * S, by + 5 * S, tw, th, 12 * S); x.fill();
+    x.fillStyle = '#f6efdf'; rr(x, bx, by, tw, th, 12 * S); x.fill();
+    x.beginPath(); x.moveTo(ax - 8 * S, by + th - 1); x.lineTo(ax, by + th + 14 * S); x.lineTo(ax + 8 * S, by + th - 1); x.fill();
+    x.fillStyle = '#2a1a0e'; x.textAlign = 'left'; lines.forEach(function (l, i) { x.fillText(l, bx + 13 * S, by + 26 * S + i * 21 * S); });
+    x.restore();
+  }
+
+  /* ═════════ STATS · NIGHT GREENHOUSE (one pot per subject; the plant grows with the hours you study it) ═════════ */
+  function ghData() {
+    var hist = [], m = {};
+    try { hist = JSON.parse(localStorage.getItem('studySyncSessionHistory') || '[]') || []; } catch (e) { /* none */ }
+    hist.forEach(function (h) { var raw = String(h.subject || '').trim().replace(/\s+/g, ' '); if (!raw) return; var k = raw.toLowerCase();
+      var e = m[k] || (m[k] = { name: k.charAt(0).toUpperCase() + k.slice(1), hours: 0, n: 0 }); e.hours += +h.hours || 0; e.n++; });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.hours - a.hours || b.n - a.n; });
+  }
+  function terracotta(x, cx, top, pw) {
+    var ph = pw * .9;
+    x.fillStyle = lg(x, cx - pw / 2, 0, cx + pw / 2, 0, [[0, '#7a3a22'], [.45, '#b8643a'], [1, '#6a3020']]);
+    x.beginPath(); x.moveTo(cx - pw * .5, top + ph * .2); x.lineTo(cx - pw * .38, top + ph); x.lineTo(cx + pw * .38, top + ph); x.lineTo(cx + pw * .5, top + ph * .2); x.fill();
+    x.fillStyle = lg(x, cx - pw / 2, 0, cx + pw / 2, 0, [[0, '#8a4428'], [.45, '#cc7446'], [1, '#7a3a22']]); x.fillRect(cx - pw * .56, top, pw * 1.12, ph * .22);
+    x.fillStyle = '#2a1a10'; x.beginPath(); x.ellipse(cx, top + 1, pw * .5, pw * .07, 0, 0, 7); x.fill();
+  }
+  SCENES.greenhouse = {
+    build: function () {
+      var r = R(77), o = off(), x = o[1], eave = H * .2, knee = H * .62, floorY = H * .72, shelfY = H * .5, benchY = H * .8;
+      var L0 = 10 * S, L1 = Math.max(L0, LM - 26), R0 = Math.min(W - 10 * S, W - RM + 26), R1 = W - 10 * S;
+      /* glass: left see-through (the sky and weather are painted behind it each frame) */
+      x.fillStyle = 'rgba(120,160,140,.10)'; x.fillRect(0, 0, W, knee);
+      x.globalAlpha = .05; x.fillStyle = '#fff'; for (var g = 0; g < 7; g++) { var gx = r() * W; x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx + 40 * S, 0); x.lineTo(gx - 120 * S, knee); x.lineTo(gx - 160 * S, knee); x.fill(); } x.globalAlpha = 1;
+      /* the iron frame */
+      var iron = '#1b201c'; x.fillStyle = iron;
+      for (var mx = 0; mx <= W; mx += 110 * S) { x.fillRect(mx - 2.5 * S, eave, 5 * S, knee - eave);
+        x.strokeStyle = iron; x.lineWidth = 5 * S; x.beginPath(); x.moveTo(mx, eave); x.quadraticCurveTo(mx, eave * .4, W / 2 + (mx - W / 2) * .45, -4); x.stroke(); }
+      x.fillRect(0, eave - 6 * S, W, 12 * S); x.fillRect(0, H * .4 - 2 * S, W, 4 * S); x.fillRect(0, knee - 6 * S, W, 8 * S);
+      x.strokeStyle = 'rgba(160,190,170,.25)'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, eave - 6 * S); x.lineTo(W, eave - 6 * S); x.stroke();
+      /* brick knee wall and a stone floor */
+      x.fillStyle = '#3a2420'; x.fillRect(0, knee, W, floorY - knee);
+      for (var by = knee; by < floorY; by += 12 * S) for (var bx = ((by - knee) / (12 * S)) % 2 ? -18 * S : 0; bx < W; bx += 36 * S) { x.fillStyle = 'rgba(' + (110 + r() * 40 | 0) + ',' + (50 + r() * 20 | 0) + ',40,.55)'; x.fillRect(bx + 1, by + 1, 34 * S, 10 * S); }
+      x.fillStyle = lg(x, 0, floorY, 0, H, [[0, '#3a3830'], [1, '#1e1c18']]); x.fillRect(0, floorY, W, H - floorY);
+      x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1.2; for (var fy = floorY + 20 * S, k = 1; fy < H; fy += 20 * S * k, k *= 1.25) { x.beginPath(); x.moveTo(0, fy); x.lineTo(W, fy); x.stroke(); }
+      for (var fx = -W; fx < W * 2; fx += 90 * S) { x.beginPath(); x.moveTo(W / 2 + (fx - W / 2) * .5, floorY); x.lineTo(fx, H); x.stroke(); }
+      /* copper misting pipe along the eave, down the left edge to a red valve */
+      x.fillStyle = lg(x, 0, eave + 6 * S, 0, eave + 14 * S, [[0, '#d08a50'], [1, '#7a4422']]); x.fillRect(0, eave + 6 * S, W, 7 * S);
+      x.fillStyle = lg(x, 4 * S, 0, 11 * S, 0, [[0, '#d08a50'], [1, '#7a4422']]); x.fillRect(4 * S, eave + 6 * S, 7 * S, floorY - eave);
+      var valve = [7.5 * S + 9 * S, knee - 30 * S, 13 * S];
+      x.strokeStyle = '#a82a22'; x.lineWidth = 3.5 * S; x.beginPath(); x.arc(valve[0], valve[1], valve[2], 0, 7); x.stroke();
+      x.beginPath(); x.moveTo(valve[0] - valve[2], valve[1]); x.lineTo(valve[0] + valve[2], valve[1]); x.moveTo(valve[0], valve[1] - valve[2]); x.lineTo(valve[0], valve[1] + valve[2]); x.stroke();
+      /* benches and the left shelf */
+      function bench(a, b) { if (b - a < 40 * S) return; wood(x, a, benchY, b - a, 10 * S, '#6a4a2c', '#3e2a18', r);
+        x.fillStyle = '#2a1c10'; x.fillRect(a + 6 * S, benchY + 10 * S, 6 * S, H - benchY); x.fillRect(b - 12 * S, benchY + 10 * S, 6 * S, H - benchY);
+        wood(x, a + 4 * S, benchY + (H - benchY) * .55, b - a - 8 * S, 6 * S, '#5a3e24', '#3a2716', r);
+        for (var q = 0; q < 3; q++) terracotta(x, a + 20 * S + q * 13 * S, benchY + (H - benchY) * .55 - 14 * S - q * 3 * S, 18 * S); }
+      bench(L0, L1); bench(R0, R1);
+      if (L1 - L0 > 60 * S) { wood(x, L0, shelfY, L1 - L0, 8 * S, '#6a4a2c', '#3e2a18', r); x.fillStyle = iron; [L0 + 14 * S, L1 - 14 * S].forEach(function (sx) { x.beginPath(); x.moveTo(sx, shelfY + 8 * S); x.lineTo(sx, shelfY + 30 * S); x.lineTo(sx + 16 * S, shelfY + 8 * S); x.fill(); }); }
+      /* a watering can under the left bench */
+      var wc = [L0 + (L1 - L0) * .7, H - 14 * S];
+      if (L1 - L0 > 80 * S) { x.fillStyle = '#4a6a5a'; rr(x, wc[0] - 16 * S, wc[1] - 26 * S, 32 * S, 26 * S, 4 * S); x.fill(); x.strokeStyle = '#4a6a5a'; x.lineWidth = 4 * S; x.beginPath(); x.moveTo(wc[0] + 14 * S, wc[1] - 10 * S); x.lineTo(wc[0] + 34 * S, wc[1] - 32 * S); x.stroke(); x.beginPath(); x.arc(wc[0], wc[1] - 30 * S, 12 * S, Math.PI, 0); x.stroke(); }
+      /* pots: biggest subjects first, spread over both sides */
+      var data = ghData(), empty = !data.length; if (empty) data = [{ name: '', hours: 0, n: 0 }, { name: '', hours: 0, n: 0 }, { name: '', hours: 0, n: 0 }];
+      function row(a, b, y, max) { var w = b - a, n = Math.max(0, Math.min(max, Math.floor(w / (64 * S)))), out = []; for (var i = 0; i < n; i++) out.push({ x: a + w * (i + .5) / n, y: y, pw: Math.min(48 * S, w / n * .62) }); return out; }
+      var left = row(L0, L1, benchY, 3).concat(row(L0, L1, shelfY, 2)), right = row(R0, R1, benchY, 3), slots = [];
+      while (left.length || right.length) { if (left.length) slots.push(left.shift()); if (right.length) slots.push(right.shift()); }
+      var pots = [];
+      data.slice(0, slots.length).forEach(function (e, i) {
+        var s = slots[i], pw = s.pw, top = s.y - pw * .9, cw = pw * 2.6, ch = pw * 3.4, g = e.n ? Math.min(1, .14 + .86 * Math.sqrt(e.hours / 20)) : .08;
+        var kind = e.name && window.TreeArt ? TreeArt.getTreeForSubject(e.name).kind : 'sprout';
+        if (window.TreeGrow) { var pc = off(cw, ch); TreeGrow.draw(pc[1], cw, ch, { kind: kind, g: g, seed: e.name && window.TreeArt ? TreeArt.hashStr(e.name) % 9973 : 3 + i, t: 0, wind: 0, dpr: DPR, detail: .6 }); x.drawImage(pc[0], s.x - cw / 2, top + pw * .06 - ch * .92, cw, ch); }
+        terracotta(x, s.x, top, pw);
+        if (e.name) { x.save(); x.font = Math.round(Math.max(9, 12 * S)) + 'px Caveat, Kalam, cursive'; var lbl = e.name.length > 11 ? e.name.slice(0, 10) + '…' : e.name, lw = Math.min(pw * 1.3, x.measureText(lbl).width + 8 * S);
+          x.fillStyle = '#efe6cc'; x.fillRect(s.x - lw / 2, top + pw * .38, lw, 14 * S); x.fillStyle = '#3a2a18'; x.textAlign = 'center'; x.fillText(lbl, s.x, top + pw * .38 + 11 * S, lw - 4 * S); x.restore(); }
+        pots.push({ x: s.x, top: top, pw: pw, e: e, empty: empty, h: ch * .5 * g });
+      });
+      /* lamps: a warm pendant over each side, a pink grow bar under the left shelf and over the right bench */
+      var lamps = [];
+      [[L0, L1], [R0, R1]].forEach(function (p, i) { if (p[1] - p[0] < 50 * S) return; var lx = (p[0] + p[1]) / 2, ly = H * (i ? .3 : .28);
+        x.strokeStyle = '#111'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(lx, eave + 13 * S); x.lineTo(lx, ly - 14 * S); x.stroke();
+        x.fillStyle = '#2a3a30'; x.beginPath(); x.moveTo(lx - 22 * S, ly); x.quadraticCurveTo(lx, ly - 26 * S, lx + 22 * S, ly); x.closePath(); x.fill(); lamps.push([lx, ly]); });
+      var bars = [];
+      if (L1 - L0 > 60 * S) bars.push([L0 + 10 * S, shelfY + 12 * S, L1 - L0 - 20 * S]);
+      if (R1 - R0 > 60 * S) { var ry = benchY - H * .2; x.strokeStyle = '#111'; x.lineWidth = 1; x.beginPath(); x.moveTo(R0 + 14 * S, ry); x.lineTo(R0 + 14 * S, knee); x.moveTo(R1 - 14 * S, ry); x.lineTo(R1 - 14 * S, knee); x.stroke(); bars.push([R0 + 10 * S, ry, R1 - R0 - 20 * S]); }
+      bars.forEach(function (b) { x.fillStyle = '#222'; x.fillRect(b[0], b[1], b[2], 5 * S); x.fillStyle = '#ff8ad8'; x.fillRect(b[0] + 3 * S, b[1] + 4 * S, b[2] - 6 * S, 2 * S); });
+      /* an iron station clock on a chain at the right */
+      var clk = R1 - R0 > 70 * S ? [(R0 + R1) / 2, H * .5, Math.min(30 * S, (R1 - R0) * .28)] : null;
+      if (clk) { x.strokeStyle = '#111'; x.lineWidth = 2; x.beginPath(); x.moveTo(clk[0], H * .4); x.lineTo(clk[0], clk[1] - clk[2]); x.stroke();
+        x.fillStyle = '#1b201c'; x.beginPath(); x.arc(clk[0], clk[1], clk[2] + 4 * S, 0, 7); x.fill(); x.fillStyle = '#e8e0c8'; x.beginPath(); x.arc(clk[0], clk[1], clk[2], 0, 7); x.fill();
+        x.strokeStyle = '#2a2a2a'; x.lineWidth = 1.4; for (var hh = 0; hh < 12; hh++) { var ha = hh * Math.PI / 6; x.beginPath(); x.moveTo(clk[0] + Math.sin(ha) * clk[2] * .78, clk[1] - Math.cos(ha) * clk[2] * .78); x.lineTo(clk[0] + Math.sin(ha) * clk[2] * .92, clk[1] - Math.cos(ha) * clk[2] * .92); x.stroke(); } }
+      var lights = lamps.map(function (l) { return [l[0], l[1] + 40 * S, 300 * S, .95]; }).concat(bars.map(function (b) { return [b[0] + b[2] / 2, b[1] + 40 * S, 160 * S, .8]; }));
+      if (clk) lights.push([clk[0], clk[1], 90 * S, .6]);
+      lighting(x, lights, .5);
+      /* a darker pane behind the page so the writing stays easy to read */
+      x.fillStyle = rg(x, W / 2, H * .32, 60 * S, Math.max(W, H) * .5, [[0, 'rgba(6,10,8,.45)'], [1, 'rgba(6,10,8,0)']]); x.fillRect(0, 0, W, H);
+      /* the outside: a line of dark trees, drawn behind the glass each frame */
+      var tr = off(), t2 = tr[1]; t2.fillStyle = '#0a120e'; t2.beginPath(); t2.moveTo(0, knee);
+      for (var px = 0; px <= W; px += 14 * S) t2.lineTo(px, knee - (40 + 30 * Math.sin(px / (70 * S)) + r() * 26) * S); t2.lineTo(W, knee); t2.fill();
+      return { bg: o[0], trees: tr[0], knee: knee, stars: skyStars(r, 90), precip: rain(WEATHER === 'snow' ? 180 : 220, r, [0, 0, W, knee]), lamps: lamps, bars: bars, clk: clk, pots: pots,
+        nozzles: pots.map(function (p) { return p.x; }), mist: [], nextMist: 6 + r() * 6, valve: valve, tip: null, motes: motes(26, r, [0, H * .15, W, H * .6]) };
+    },
+    spray: function (st, xs) { xs.forEach(function (nx) { for (var i = 0; i < 26; i++) st.mist.push({ x: nx + (Math.random() - .5) * 6 * S, y: H * .2 + 14 * S, vx: (Math.random() - .5) * 40 * S, vy: (60 + Math.random() * 90) * S, r: (4 + Math.random() * 6) * S, life: 1 }); }); },
+    tick: function (st, x, t, dt) {
+      /* behind the glass: weather, trees, moon, stars, sky (painted back to front with destination-over) */
+      x.globalCompositeOperation = 'destination-over';
+      drawWeather(x, st.precip, [0, 0, W, st.knee], dt, t, .05);
+      x.drawImage(st.trees, 0, 0, W, H); drawMoon(x, W * .8, H * .1, 14 * S); drawStars(x, st.stars, [0, 0, W, st.knee], t);
+      x.fillStyle = skyGrad(x, 0, st.knee); x.fillRect(0, 0, W, st.knee);
+      x.globalCompositeOperation = 'source-over';
+      /* lamps, grow bars, moths */
+      x.globalCompositeOperation = 'lighter';
+      st.lamps.forEach(function (l) { glow(x, l[0], l[1] + 4 * S, 70 * S, WARM, .55); });
+      st.bars.forEach(function (b, i) { var a = .16 + .04 * Math.sin(t * 1.3 + i); glow(x, b[0] + b[2] / 2, b[1] + 30 * S, Math.max(60 * S, b[2] * .8), 'rgba(255,110,210,A)', a); });
+      x.globalCompositeOperation = 'source-over';
+      drawMotes(x, st.motes, dt, t, [0, H * .15, W, H * .6]);
+      /* the mister: sprays now and then, or when you turn the valve */
+      st.nextMist -= dt; if (st.nextMist <= 0 && st.nozzles.length) { var side = Math.random() < .5; this.spray(st, st.nozzles.filter(function (nx) { return (nx < W / 2) === side; })); st.nextMist = 14 + Math.random() * 10; }
+      st.mist = st.mist.filter(function (m) { m.x += m.vx * dt; m.y += m.vy * dt; m.vy *= .985; m.r += 14 * S * dt; m.life -= dt * .45; return m.life > 0; });
+      st.mist.forEach(function (m) { x.fillStyle = rg(x, m.x, m.y, 0, m.r, [[0, 'rgba(225,240,255,' + (.16 * m.life) + ')'], [1, 'rgba(225,240,255,0)']]); x.fillRect(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2); });
+      /* the clock's hands keep real time */
+      var c = st.clk; if (c) { var d = new Date(), sec = d.getSeconds(), mn = d.getMinutes() + sec / 60, hr = (d.getHours() % 12) + mn / 60;
+        [[hr / 12, .5, 3], [mn / 60, .78, 2], [sec / 60, .86, 1]].forEach(function (h, i) { var a = h[0] * Math.PI * 2; x.strokeStyle = i === 2 ? '#a82a22' : '#1a1a1a'; x.lineWidth = h[2] * S; x.lineCap = 'round'; x.beginPath(); x.moveTo(c[0], c[1]); x.lineTo(c[0] + Math.sin(a) * c[2] * h[1], c[1] - Math.cos(a) * c[2] * h[1]); x.stroke(); }); }
+      /* a tag for the pot you tapped */
+      if (st.tip) { st.tip.life -= dt; var p = st.tip.pot; if (st.tip.life <= 0) st.tip = null;
+        else bubble(x, p.x, p.top - p.h - 6 * S, p.empty ? ['An empty pot.', 'Study a subject', 'to plant it here!'] : [p.e.name.length > 16 ? p.e.name.slice(0, 15) + '…' : p.e.name, p.e.hours.toFixed(1) + ' hours', p.e.n + ' session' + (p.e.n === 1 ? '' : 's')], Math.min(1, st.tip.life * 2)); }
+    },
+    potAt: function (st, px, py) { return st.pots.filter(function (p) { return Math.abs(px - p.x) < p.pw * .7 && py > p.top - p.h - 10 * S && py < p.top + p.pw; })[0]; },
+    click: function (st, px, py) {
+      var v = st.valve; if (Math.hypot(px - v[0], py - v[1]) < v[2] + 10 * S) { this.spray(st, st.nozzles); sfx('mist'); return true; }
+      var p = this.potAt(st, px, py); if (p) { st.tip = { pot: p, life: 4.5 }; this.spray(st, [p.x]); sfx('mist'); return true; }
+    },
+    hover: function (st, px, py) { var v = st.valve; return Math.hypot(px - v[0], py - v[1]) < v[2] + 10 * S || !!this.potAt(st, px, py); }
+  };
+
+  /* ═════════ SCHEDULE · INSIDE THE CLOCK TOWER (gears, a pendulum, a bell, and a brass dial with today's plan) ═════════ */
+  function gearSprite(rad, n, col) {
+    var pad = rad * .2, sz = (rad + pad) * 2, o = off(sz, sz), g = o[1], c = sz / 2, tooth = rad * .14;
+    g.translate(c, c); g.fillStyle = lg(g, -rad, -rad, rad, rad, [[0, col[0]], [1, col[1]]]); g.beginPath();
+    for (var i = 0; i < n; i++) { var a0 = i / n * Math.PI * 2, a1 = a0 + Math.PI / n * .45, a2 = a0 + Math.PI / n, a3 = a2 + Math.PI / n * .55;
+      g.lineTo(Math.cos(a0) * (rad - tooth), Math.sin(a0) * (rad - tooth)); g.lineTo(Math.cos(a0 + .04) * rad, Math.sin(a0 + .04) * rad); g.lineTo(Math.cos(a1) * rad, Math.sin(a1) * rad); g.lineTo(Math.cos(a1 + .04) * (rad - tooth), Math.sin(a1 + .04) * (rad - tooth)); g.lineTo(Math.cos(a3) * (rad - tooth), Math.sin(a3) * (rad - tooth)); }
+    g.closePath(); g.fill();
+    g.globalCompositeOperation = 'destination-out'; var holes = n > 14 ? 6 : 4;
+    for (var h = 0; h < holes; h++) { var ha = h / holes * Math.PI * 2; g.beginPath(); g.arc(Math.cos(ha) * rad * .5, Math.sin(ha) * rad * .5, rad * (holes > 4 ? .17 : .22), 0, 7); g.fill(); }
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(255,220,150,.25)'; g.lineWidth = Math.max(1, rad * .03); g.beginPath(); g.arc(0, 0, rad * .8, 0, 7); g.stroke();
+    g.fillStyle = col[1]; g.beginPath(); g.arc(0, 0, rad * .18, 0, 7); g.fill(); g.fillStyle = '#100c08'; g.beginPath(); g.arc(0, 0, rad * .07, 0, 7); g.fill();
+    return { c: o[0], sz: sz };
+  }
+  var CT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function ctToday() {
+    var p = {}; try { p = JSON.parse(localStorage.getItem('studySyncPlanner') || '{}') || {}; } catch (e) { /* none */ }
+    return (p[CT_DAYS[new Date().getDay()]] || []).filter(function (b) { return b && /^\d\d?:\d\d/.test(b.time || ''); });
+  }
+  function ctFmt(hm) { var a = hm.split(':').map(Number), h = a[0] % 12 || 12; return h + ':' + (a[1] < 10 ? '0' : '') + a[1] + (a[0] < 12 ? ' am' : ' pm'); }
+  SCENES.clock = {
+    build: function () {
+      var r = R(93), o = off(), x = o[1], cx = W / 2, cy = H * .47, R0 = Math.min(H * .42, W * .3), beamY = H * .87;
+      /* stone walls */
+      x.fillStyle = lg(x, 0, 0, 0, H, [[0, '#2a231c'], [1, '#1a1511']]); x.fillRect(0, 0, W, H);
+      for (var y = 0, row = 0; y < H; y += 34 * S, row++) for (var bx = row % 2 ? -40 * S : 0; bx < W; bx += 80 * S) { x.fillStyle = 'rgba(' + (60 + r() * 30 | 0) + ',' + (50 + r() * 24 | 0) + ',' + (40 + r() * 20 | 0) + ',.5)'; x.fillRect(bx + 2, y + 2, 76 * S, 30 * S); }
+      /* the clock face: a round window of milky glass, the city behind it */
+      x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.fill(); x.globalCompositeOperation = 'source-over';
+      x.fillStyle = 'rgba(250,232,190,.12)'; x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.fill();
+      x.strokeStyle = '#120e0a'; x.lineWidth = 16 * S; x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.stroke();
+      x.strokeStyle = '#6a5030'; x.lineWidth = 3 * S; x.beginPath(); x.arc(cx, cy, R0 - 9 * S, 0, 7); x.stroke();
+      x.strokeStyle = '#140f0a'; x.lineWidth = 5 * S; x.beginPath(); x.arc(cx, cy, R0 * .56, 0, 7); x.stroke();
+      for (var i = 0; i < 12; i++) { var a = i * Math.PI / 6; x.lineWidth = 4 * S; x.beginPath(); x.moveTo(cx + Math.sin(a) * R0 * .14, cy - Math.cos(a) * R0 * .14); x.lineTo(cx + Math.sin(a) * R0, cy - Math.cos(a) * R0); x.stroke(); }
+      /* numerals painted on the front, so from in here they read backwards */
+      var NUM = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+      x.fillStyle = 'rgba(20,14,8,.85)'; x.font = '700 ' + Math.round(R0 * .1) + 'px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      NUM.forEach(function (nm, k) { var a = -k * Math.PI / 6; x.save(); x.translate(cx + Math.sin(a) * R0 * .8, cy - Math.cos(a) * R0 * .8); x.rotate(a); x.scale(-1, 1); x.fillText(nm, 0, 0); x.restore(); });
+      x.textBaseline = 'alphabetic';
+      /* the hub, and a beam of city light falling across the room */
+      x.fillStyle = rg(x, cx - 6 * S, cy - 6 * S, 2, 30 * S, [[0, '#c9a060'], [1, '#5a4020']]); x.beginPath(); x.arc(cx, cy, 26 * S, 0, 7); x.fill();
+      x.fillStyle = lg(x, 0, cy, 0, H, [[0, 'rgba(255,230,180,.07)'], [1, 'rgba(255,230,180,0)']]); x.beginPath(); x.moveTo(cx - R0 * .8, cy); x.lineTo(cx + R0 * .8, cy); x.lineTo(cx + R0 * 1.5, H); x.lineTo(cx - R0 * 1.1, H); x.fill();
+      /* floor beams */
+      wood(x, 0, beamY, W, H - beamY, '#3e2a18', '#24180e', r); x.fillStyle = 'rgba(0,0,0,.4)'; x.fillRect(0, beamY, W, 3 * S);
+      lighting(x, [[cx, cy, R0 * 1.7, .95], [cx, H * .9, R0 * 1.2, .6]], .55);
+      x.fillStyle = rg(x, Math.max(LM, 60 * S) + 260 * S, H * .24, 40 * S, 520 * S, [[0, 'rgba(10,7,4,.55)'], [1, 'rgba(10,7,4,0)']]); x.fillRect(0, 0, W, H);   /* calm behind the heading */
+      /* the city, seen through the face (painted behind the glass each frame) */
+      var ci = off(), c2 = ci[1]; c2.save(); c2.beginPath(); c2.arc(cx, cy, R0, 0, 7); c2.clip();
+      for (var b2 = cx - R0; b2 < cx + R0; ) { var bw = (22 + r() * 46) * S, bh = R0 * (.25 + r() * .55), top = cy + R0 - bh; c2.fillStyle = r() < .5 ? '#0c1220' : '#101828'; c2.fillRect(b2, top, bw, bh);
+        for (var wy = top + 8 * S; wy < cy + R0; wy += 11 * S) for (var wx = b2 + 5 * S; wx < b2 + bw - 6 * S; wx += 9 * S) if (r() < .32) { c2.fillStyle = 'rgba(255,' + (190 + r() * 50 | 0) + ',120,' + (.5 + r() * .4) + ')'; c2.fillRect(wx, wy, 3.5 * S, 5 * S); }
+        b2 += bw + 2 * S; }
+      c2.restore();
+      /* the machinery in the margins: gear trains that really mesh */
+      var BRASS = ['#a07a3a', '#4a3418'], IRON = ['#5a5a58', '#26262a'], gears = [];
+      function mesh(a, ang, rad, n, col) { var d = a.rad + rad - a.rad * .14 * .6, gx = a.x + Math.cos(ang) * d, gy = a.y + Math.sin(ang) * d;
+        var gr = { x: gx, y: gy, rad: rad, n: n, sp: gearSprite(rad, n, col), parent: a, phi: ang }; gears.push(gr); return gr; }
+      var lm = Math.max(LM - 20, 0), rm = Math.max(RM - 20, 0);
+      if (lm > 70 * S) { var r1 = Math.min(lm * .4, 95 * S), g1 = { x: lm * .5, y: H * .76, rad: r1, n: 24, sp: gearSprite(r1, 24, BRASS), drive: 1 }; gears.push(g1);
+        var g2 = mesh(g1, -Math.PI * .6, r1 * .5, 12, IRON); mesh(g2, -Math.PI * .4, r1 * .36, 9, BRASS); }
+      if (rm > 70 * S) { var r4 = Math.min(rm * .34, 70 * S), g4 = { x: W - rm * .5, y: H * .3, rad: r4, n: 18, sp: gearSprite(r4, 18, IRON), drive: -.8 }; gears.push(g4); mesh(g4, Math.PI * .55, r4 * .62, 11, BRASS); }
+      var dial = lm > 70 * S ? [lm * .5, H * .3, Math.min(lm * .34, 58 * S)] : null;
+      var pend = rm > 50 * S ? [W - rm * .5, H * .5, H * .34] : null;
+      var bell = rm > 50 * S ? { x: W - rm * .5, y: H * .14, s: Math.min(1, rm / (150 * S)), sw: 0, v: 0 } : null;
+      return { bg: o[0], city: ci[0], face: [cx, cy, R0], stars: skyStars(r, 60), precip: rain(WEATHER === 'snow' ? 140 : 170, r, [cx - R0, cy - R0, R0 * 2, R0 * 2]),
+        gears: gears, rot: 0, boost: 0, dial: dial, pend: pend, bell: bell, plan: ctToday(), planAt: 0, tip: null, lastHour: new Date().getHours(), motes: motes(30, r, [cx - R0 * 1.2, cy, R0 * 2.4, H - cy]) };
+    },
+    tick: function (st, x, t, dt) {
+      var f = st.face, cx = f[0], cy = f[1], R0 = f[2];
+      /* behind the glass: rain or snow, the city, the moon, stars and sky */
+      x.globalCompositeOperation = 'destination-over';
+      drawWeather(x, st.precip, [cx - R0, cy - R0, R0 * 2, R0 * 2], dt, t, .1);
+      x.drawImage(st.city, 0, 0, W, H); drawMoon(x, cx + R0 * .45, cy - R0 * .45, 12 * S); drawStars(x, st.stars, [cx - R0, cy - R0, R0 * 2, R0 * 1.4], t);
+      x.fillStyle = skyGrad(x, cy - R0, R0 * 2); x.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2);
+      x.globalCompositeOperation = 'source-over';
+      /* the hands, seen from behind as shadows (so they turn the other way) */
+      var d = new Date(), mn = d.getMinutes() + d.getSeconds() / 60, hr = (d.getHours() % 12) + mn / 60;
+      [[hr / 12, .5, 9], [mn / 60, .76, 6]].forEach(function (h) { var a = -h[0] * Math.PI * 2; x.save(); x.translate(cx, cy); x.rotate(a); x.fillStyle = 'rgba(14,10,6,.92)';
+        x.beginPath(); x.moveTo(-h[2] * S, 0); x.lineTo(-h[2] * .3 * S, -R0 * h[1]); x.lineTo(0, -R0 * h[1] - 10 * S); x.lineTo(h[2] * .3 * S, -R0 * h[1]); x.lineTo(h[2] * S, 0); x.lineTo(0, R0 * .12); x.fill();
+        x.beginPath(); x.arc(0, -R0 * h[1] * .62, h[2] * 1.2 * S, 0, 7); x.fill(); x.restore(); });
+      drawMotes(x, st.motes, dt, t, [cx - R0 * 1.2, cy, R0 * 2.4, H - cy]);
+      /* gears: the drivers turn, every meshed gear follows at its tooth ratio */
+      st.boost = Math.max(0, st.boost - dt * .5); st.rot += dt * (.18 + st.boost * 2.4);
+      st.gears.forEach(function (g) { if (g.drive) g.ang = st.rot * g.drive; else { var p = g.parent; g.ang = -(p.n / g.n) * (p.ang - g.phi) + g.phi + Math.PI + Math.PI / g.n; }
+        x.save(); x.translate(g.x, g.y); x.rotate(g.ang); x.drawImage(g.sp.c, -g.sp.sz / 2, -g.sp.sz / 2, g.sp.sz, g.sp.sz); x.restore(); });
+      /* the pendulum swings once a second */
+      var p = st.pend; if (p) { var pa = .2 * Math.sin(t * Math.PI), ex = p[0] + Math.sin(pa) * p[2], ey = p[1] + Math.cos(pa) * p[2];
+        x.strokeStyle = '#6a5030'; x.lineWidth = 3 * S; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(ex, ey); x.stroke();
+        x.fillStyle = rg(x, ex - 6 * S, ey - 6 * S, 2, 22 * S, [[0, '#d8b070'], [1, '#5a4020']]); x.beginPath(); x.arc(ex, ey, 18 * S, 0, 7); x.fill();
+        x.fillStyle = '#2a1e12'; x.beginPath(); x.arc(p[0], p[1], 5 * S, 0, 7); x.fill(); }
+      /* the bell: rings when tapped, and nods on the hour */
+      var b = st.bell; if (b) { if (d.getHours() !== st.lastHour) { st.lastHour = d.getHours(); b.v += 2.2; }
+        b.v += (-b.sw * 18 - b.v * 1.6) * dt; b.sw += b.v * dt; var bs = S * b.s;
+        x.strokeStyle = '#3a2a1a'; x.lineWidth = 6 * bs; x.beginPath(); x.moveTo(b.x - 40 * bs, b.y - 30 * bs); x.lineTo(b.x + 40 * bs, b.y - 30 * bs); x.stroke();
+        x.save(); x.translate(b.x, b.y - 30 * bs); x.rotate(b.sw * .5);
+        x.fillStyle = lg(x, -30 * bs, 0, 30 * bs, 0, [[0, '#4a3012'], [.4, '#b8863a'], [1, '#3a2410']]);
+        x.beginPath(); x.moveTo(-12 * bs, 6 * bs); x.quadraticCurveTo(-16 * bs, 40 * bs, -32 * bs, 58 * bs); x.lineTo(32 * bs, 58 * bs); x.quadraticCurveTo(16 * bs, 40 * bs, 12 * bs, 6 * bs); x.quadraticCurveTo(0, -2 * bs, -12 * bs, 6 * bs); x.fill();
+        x.fillStyle = '#2a1a0a'; x.beginPath(); x.arc(Math.sin(-b.sw * .8) * 10 * bs, 60 * bs, 6 * bs, 0, 7); x.fill(); x.restore(); }
+      /* the brass dial: today's planned blocks as lit arcs round a 24-hour ring, the needle at now */
+      st.planAt -= dt; if (st.planAt <= 0) { st.plan = ctToday(); st.planAt = 3; }
+      var dl = st.dial; if (dl) { var dx = dl[0], dy = dl[1], dr = dl[2], ang = function (hm) { var a = hm.split(':').map(Number); return (a[0] + a[1] / 60) / 24 * Math.PI * 2 - Math.PI / 2; };
+        x.fillStyle = rg(x, dx - dr * .3, dy - dr * .3, 2, dr * 1.2, [[0, '#8a6a34'], [1, '#3a2a12']]); x.beginPath(); x.arc(dx, dy, dr, 0, 7); x.fill();
+        x.fillStyle = '#1a140c'; x.beginPath(); x.arc(dx, dy, dr * .8, 0, 7); x.fill();
+        x.strokeStyle = '#2a1e0e'; x.lineWidth = 1.2; for (var hh = 0; hh < 24; hh++) { var ha = hh / 24 * Math.PI * 2 - Math.PI / 2, l0 = hh % 6 ? .88 : .83; x.beginPath(); x.moveTo(dx + Math.cos(ha) * dr * l0, dy + Math.sin(ha) * dr * l0); x.lineTo(dx + Math.cos(ha) * dr * .97, dy + Math.sin(ha) * dr * .97); x.stroke(); }
+        x.lineCap = 'butt'; x.lineWidth = dr * .17; x.strokeStyle = 'rgba(232,210,160,.08)'; x.beginPath(); x.arc(dx, dy, dr * .64, 0, 7); x.stroke(); x.shadowColor = 'rgba(242,184,75,.9)'; x.shadowBlur = 8 * S;
+        st.plan.forEach(function (bl) { var a0 = ang(bl.time), a1 = a0 + (+bl.dur || 30) / 1440 * Math.PI * 2; x.strokeStyle = 'rgba(242,184,75,' + (.75 + .2 * Math.sin(t * 2)) + ')'; x.beginPath(); x.arc(dx, dy, dr * .64, a0, Math.max(a1, a0 + .08)); x.stroke(); }); x.shadowBlur = 0;
+        var na = (d.getHours() + mn / 60) / 24 * Math.PI * 2 - Math.PI / 2; x.lineCap = 'round'; x.strokeStyle = '#e8d2a0'; x.lineWidth = 2 * S; x.beginPath(); x.moveTo(dx, dy); x.lineTo(dx + Math.cos(na) * dr * .74, dy + Math.sin(na) * dr * .74); x.stroke();
+        x.fillStyle = '#c9a060'; x.beginPath(); x.arc(dx, dy, 4 * S, 0, 7); x.fill();
+        x.fillStyle = 'rgba(232,210,160,.75)'; x.font = '700 ' + Math.round(Math.max(8, dr * .17)) + 'px Georgia, serif'; x.textAlign = 'center'; x.fillText('TODAY', dx, dy + dr + 16 * S); }
+      if (st.tip) { st.tip.life -= dt; if (st.tip.life <= 0) st.tip = null; else bubble(x, st.tip.x, st.tip.y, st.tip.lines, Math.min(1, st.tip.life * 2)); }
+    },
+    click: function (st, px, py) {
+      var b = st.bell, bs = b && S * b.s; if (b && Math.abs(px - b.x) < 36 * bs && py > b.y - 36 * bs && py < b.y + 34 * bs) { b.v += 3.5; sfx('bell'); return true; }
+      var dl = st.dial; if (dl && Math.hypot(px - dl[0], py - dl[1]) < dl[2]) {
+        var now = new Date(), cur = now.getHours() * 60 + now.getMinutes(), left = st.plan.filter(function (bl) { var a = bl.time.split(':').map(Number); return a[0] * 60 + a[1] >= cur; }).sort(function (a, c) { return a.time.localeCompare(c.time); });
+        st.tip = { x: dl[0], y: dl[1] - dl[2] + 6 * S, life: 4.5, lines: !st.plan.length ? ['Nothing planned', 'today. Tap a day', 'below to add one!'] : left.length ? ['Next: ' + String(left[0].subject || 'study').slice(0, 14), 'at ' + ctFmt(left[0].time), left.length - 1 ? '+' + (left.length - 1) + ' more today' : 'last one today'] : ['All done', 'for today!'] };
+        return true; }
+      if (st.gears.some(function (g) { return Math.hypot(px - g.x, py - g.y) < g.rad; })) { st.boost = 1; sfx('tick'); return true; }
+    },
+    hover: function (st, px, py) { var b = st.bell, bs = b && S * b.s, dl = st.dial;
+      return !!((b && Math.abs(px - b.x) < 36 * bs && py > b.y - 36 * bs && py < b.y + 34 * bs) || (dl && Math.hypot(px - dl[0], py - dl[1]) < dl[2]) || st.gears.some(function (g) { return Math.hypot(px - g.x, py - g.y) < g.rad; })); }
+  };
+
   /* ───────── running it ───────── */
   function wanted() { return cv.dataset.scene || (root && root.dataset.bg === 'cafe' ? 'cafe' : ''); }
   function margins() {
-    var col = document.querySelector('.tool-wrap, .st-wrap'), b = col && col.getBoundingClientRect();
+    var col = document.querySelector('.tool-wrap, .st-wrap, .stats-wrap, .sch-page'), b = col && col.getBoundingClientRect();
     LM = b ? Math.max(0, b.left + 16) : W * .12; RM = b ? Math.max(0, W - b.right + 16) : W * .12;
   }
   function build() {
@@ -1124,7 +1393,7 @@
     if (!running && !reduce) { running = true; loop(); }
   }
   /* tapping and hovering: never when the pointer is over the page's own controls */
-  function onUI(el) { return !!(el && el.closest && el.closest('a,button,input,select,textarea,label,[role="dialog"],.st-card,.st-nav,.dm-panel,.dm-card,.tool-head,.coach-sidebar,.pdf-viewer-modal,.fc-ready-overlay,.fc-shuffle-overlay,#gmp-bar,#gmp-panel,#sm-pause-quote')); }
+  function onUI(el) { return !!(el && el.closest && el.closest('a,button,input,select,textarea,label,[role="dialog"],.st-card,.st-nav,.dm-panel,.dm-card,.tool-head,.coach-sidebar,.pdf-viewer-modal,.kpi-card,.stats-section,.stats-hero,.stats-nav,.sch-nav,.sch-header,.planner-day,.planner-add-modal,.fc-ready-overlay,.fc-shuffle-overlay,#gmp-bar,#gmp-panel,#sm-pause-quote')); }
   document.addEventListener('click', function (e) {
     if (!document.body.contains(cv) || cv.hidden || !st || onUI(e.target)) return;
     var sc = SCENES[sceneId]; if (sc.click && sc.click(st, e.clientX, e.clientY) && reduce) paint(performance.now(), true);
