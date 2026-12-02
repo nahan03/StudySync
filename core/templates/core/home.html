@@ -162,7 +162,7 @@
   <div class="ss-nav-right">
     <a href="/schedule/" class="ss-nav-schedule-link" id="ss-nav-schedule"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Schedule</a>
     <span class="ss-nav-greeting">
-      Hello, <strong>{{ request.user.get_short_name|default:request.user.username }}</strong>
+      <span id="ss-greet-word">Hello</span>, <strong>{{ request.user.get_short_name|default:request.user.username }}</strong><span id="ss-greet-end"></span>
     </span>
 
    <!-- REPLACE the existing ss-nav-avatar div with this whole block -->
@@ -436,6 +436,8 @@ body.home-page {
 <!-- ══════════════════════════════════════════
      HERO — a desk at night under the lamp
 ═══════════════════════════════════════════ -->
+<canvas id="lp-fx" aria-hidden="true"></canvas>
+<div id="lp-flick" aria-hidden="true"></div>
 <section class="lp-hero">
   <button type="button" class="lp-cord" id="lp-cord" aria-pressed="false" aria-label="Switch the room light on"><span class="lp-bead"></span><em id="lp-cord-label">pull for light</em></button>
   <div class="lp-wrap">
@@ -459,8 +461,12 @@ body.home-page {
   <div class="lp-wrap lp-desk-grid">
     <a class="lp-note" href="/study/" id="studyCta">
       <span class="lp-pin" aria-hidden="true"></span>
-      <span class="lp-note-kicker">Ready when you are</span>
+      <span class="lp-note-kicker" id="lp-note-kicker">Ready when you are</span>
       <h2 class="lp-note-title">Start studying</h2>
+      <div class="lp-note-stats">
+        <span><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-2.7-7-6.5 0-3 2-5 3.5-6.5.3 2 1.4 3 2.5 3.5C11 8 12 5 14.5 3c.2 3 4.5 5.5 4.5 11 0 4-3 7-7 7z"/></svg><span id="lp-streak">No streak yet</span></span>
+        <span><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="lp-next">Nothing planned today</span></span>
+      </div>
       <p>One timer, set up your way. Pick a preset or make your own focus, break and alarm settings. Every round you finish grows your tree.</p>
       <ol class="lp-presets">
         <li>Pomodoro <b>25 / 5</b></li>
@@ -477,9 +483,34 @@ body.home-page {
         <a class="lp-book" href="/practice/" title="Quizzes generated from your notes and PDFs"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6M12 17h.01"/></svg><span>Practice</span><small>Quizzes</small></a>
         <a class="lp-book" href="/library/" title="Library, PDF reader, notes and your study coach"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20"/><path d="M9 7h7M9 11h5"/></svg><span>AI coach</span><small>Library</small></a>
         <a class="lp-book" href="/forest/" title="See every tree your sessions have grown"><svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-6M12 2l6 8h-3l4 6H5l4-6H6z"/></svg><span>My forest</span><small>Your trees</small></a>
-        <span class="lp-mug" aria-hidden="true"></span>
+        <svg class="lp-clock" id="lp-clock" viewBox="0 0 66 72" role="img" aria-label="Desk clock">
+          <path d="M20 10 L33 4 L46 10" fill="none" stroke="#7a5a2a" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="15" cy="15" r="8" fill="#b08a4e"/><circle cx="51" cy="15" r="8" fill="#b08a4e"/>
+          <path d="M18 64 L12 71 M48 64 L54 71" stroke="#7a5a2a" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="33" cy="40" r="25" fill="#2a2017" stroke="#b08a4e" stroke-width="3"/>
+          <circle cx="33" cy="40" r="20" fill="#efe4cc"/>
+          <g id="lp-clock-ticks" stroke="#3a2a18" stroke-width="1.4" stroke-linecap="round"></g>
+          <g class="lp-clock-h"><line x1="33" y1="40" x2="33" y2="29" stroke="#1a140c" stroke-width="2.6" stroke-linecap="round"/></g>
+          <g class="lp-clock-m"><line x1="33" y1="40" x2="33" y2="24" stroke="#1a140c" stroke-width="1.8" stroke-linecap="round"/></g>
+          <g class="lp-clock-s"><line x1="33" y1="44" x2="33" y2="22" stroke="#c0392b" stroke-width="1" stroke-linecap="round"/></g>
+          <circle cx="33" cy="40" r="1.8" fill="#c0392b"/>
+        </svg>
+        <div class="lp-mug-wrap">
+          <a class="lp-mug" id="lp-mug" href="/stats/" aria-label="Today's study time. Open your stats">
+            <svg class="lp-steam" viewBox="0 0 40 64" aria-hidden="true"><path d="M10 60 C 4 48, 16 40, 10 28 S 14 10, 10 2"/><path d="M20 60 C 14 48, 26 40, 20 28 S 24 10, 20 2"/><path d="M30 60 C 24 48, 36 40, 30 28 S 34 10, 30 2"/></svg>
+            <span class="lp-cup" aria-hidden="true"><span class="lp-tea" id="lp-tea"></span><span class="lp-mark" id="lp-mark-3"></span><span class="lp-mark" id="lp-mark-2"></span><span class="lp-mark" id="lp-mark-1"></span></span>
+            <span class="lp-mug-card" aria-hidden="true"><dl><dt>Today</dt><dd id="lp-c-today">0 min</dd><dt>Daily goal</dt><dd id="lp-c-goal">90 min</dd><dt>Streak</dt><dd id="lp-c-streak">0 days</dd><dt>Last 7 days</dt><dd id="lp-c-week">0 h</dd></dl><p>Open your stats &rarr;</p></span>
+          </a>
+          <button type="button" class="lp-mug-tag" id="lp-mug-tag" aria-haspopup="dialog" aria-expanded="false" title="Set your daily goal"><b id="lp-tag-min">0</b>/<span id="lp-tag-goal">90</span> min</button>
+          <div class="lp-goal" id="lp-goal" role="dialog" aria-label="Daily study goal" hidden>
+            <p class="lp-goal-title">Daily goal</p>
+            <div class="lp-goal-chips"><button type="button" data-goal="30">30</button><button type="button" data-goal="60">60</button><button type="button" data-goal="90">90</button><button type="button" data-goal="120">120</button><button type="button" data-goal="180">180</button></div>
+            <label class="lp-goal-own">or <input type="number" id="lp-goal-input" min="10" max="720" step="5" inputmode="numeric"> min</label>
+            <button type="button" class="lp-goal-save" id="lp-goal-save">Save</button>
+          </div>
+        </div>
       </div>
-      <p class="lp-shelf-hint">Point at a book to pull it off the shelf.</p>
+      <p class="lp-shelf-hint">Point at a book to pull it off the shelf, or at the mug for today's numbers. Tap its tag to set your daily goal.</p>
     </div>
   </div>
 </section>
@@ -965,9 +996,83 @@ html[data-theme="paper"] .lp-note { background: #FFFDF6; color: #2B1D12; }
 .lp-book:hover, .lp-book:focus-visible { translate: 0 -18px; }
 html[data-theme="paper"] .lp-book { color: #FFF8EC; }
 html[data-theme="paper"] .lp-book:nth-child(4) { background: #6E5A3E; }
-.lp-mug { position: relative; width: 54px; height: 62px; margin-left: auto; border: 3px solid var(--fog); border-top: 0; border-radius: 0 0 14px 14px; }
-.lp-mug::after { content: ""; position: absolute; right: -16px; top: 12px; width: 14px; height: 24px; border: 3px solid var(--fog); border-left: 0; border-radius: 0 12px 12px 0; }
 .lp-shelf-hint { margin: 10px 0 0; font-size: 13px; color: var(--fog); }
+
+/* ── a living room: dust and moths in the lamp light, a cord that swings, a bulb that flickers ── */
+#lp-fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 802; pointer-events: none; }
+#lp-flick { position: fixed; inset: 0; z-index: 803; pointer-events: none; background: #000; opacity: 0; }
+#lp-flick.on { animation: lp-flick .7s steps(1, end); }
+@keyframes lp-flick { 0% { opacity: .14 } 12% { opacity: 0 } 24% { opacity: .1 } 34% { opacity: 0 } 100% { opacity: 0 } }
+.lp-cord { transform-origin: 50% 0; }
+/* the heading types itself out once per visit */
+.lp-h1.typing .lp-ch { visibility: hidden; }
+.lp-h1.typing .lp-ch.on { visibility: visible; }
+.lp-caret { display: inline-block; position: relative; width: 0; }
+.lp-caret::after { content: ""; position: absolute; left: .04em; bottom: -.08em; width: .07em; height: .92em; background: var(--amber); animation: lp-blink .8s steps(1) infinite; }
+.lp-caret.fade { opacity: 0; transition: opacity .6s ease .9s; }
+@keyframes lp-blink { 50% { opacity: 0 } }
+
+/* the note stirs in a draft and shows your streak and next block */
+.lp-note { transform-origin: 50% 0; animation: lp-stir 7s ease-in-out infinite; }
+.lp-note.draft { animation: lp-draft 1.4s ease-in-out, lp-stir 7s ease-in-out 1.4s infinite; }
+.lp-note:hover { animation-play-state: paused; }
+@keyframes lp-stir { 0%, 100% { rotate: 0deg } 40% { rotate: .7deg } 70% { rotate: -.3deg } }
+@keyframes lp-draft { 0% { rotate: 0deg } 20% { rotate: 2.2deg } 45% { rotate: -1.4deg } 70% { rotate: .8deg } 100% { rotate: 0deg } }
+.lp-note-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 14px; padding: 10px 0; border-block: 1.5px solid currentColor; font-size: 14px; }
+.lp-note-stats > span { display: inline-flex; align-items: center; gap: 6px; }
+.lp-note-stats .lp-ico { width: 16px; height: 16px; color: #9a4a1c; }
+.lp-note-stats b { font-family: var(--ss-display); font-variant-numeric: tabular-nums; }
+
+/* books lean into the gap when a neighbour comes off the shelf */
+.lp-book { transition: translate .25s ease, rotate .35s cubic-bezier(.3, 1.6, .5, 1); }
+.lp-book:hover + .lp-book { rotate: -3.5deg; translate: -4px 0; }
+.lp-book:has(+ .lp-book:hover) { rotate: 3.5deg; translate: 4px 0; }
+
+/* a desk clock that keeps real time */
+.lp-clock { width: 66px; height: 72px; margin-left: auto; align-self: flex-end; flex: none; }
+.lp-clock-s { transition: transform .22s cubic-bezier(.4, 2.4, .6, 1); }
+
+/* the mug is today's stats: tea fills toward your daily goal, steam rises while the streak is alive */
+.lp-mug-wrap { position: relative; margin-left: 84px; flex: none; }
+.lp-mug { position: relative; display: block; width: 62px; height: 72px; }
+.lp-cup { position: absolute; inset: 0; border: 3px solid var(--fog); border-top: 0; border-radius: 0 0 15px 15px; overflow: hidden; transition: border-color .2s; }
+.lp-mug::after { content: ""; position: absolute; right: -17px; top: 14px; width: 15px; height: 26px; border: 3px solid var(--fog); border-left: 0; border-radius: 0 12px 12px 0; transition: border-color .2s; }
+.lp-mug:hover .lp-cup, .lp-mug:hover::after, .lp-mug:focus-visible .lp-cup, .lp-mug:focus-visible::after { border-color: var(--amber); }
+.lp-tea { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 70%, var(--soil)), color-mix(in srgb, var(--amber) 34%, var(--soil))); transition: height 2.2s cubic-bezier(.3, .9, .3, 1); }
+.lp-tea::before { content: ""; position: absolute; left: -10%; right: -10%; top: -3px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--amber) 85%, var(--cream)); opacity: .55; animation: lp-slosh 3.2s ease-in-out infinite; }
+@keyframes lp-slosh { 0%, 100% { transform: translateX(-3px) rotate(-2deg) } 50% { transform: translateX(3px) rotate(2deg) } }
+.lp-mark { position: absolute; left: 0; width: 9px; border-top: 1.5px solid color-mix(in srgb, var(--cream) 55%, transparent); }
+.lp-mark::after { content: attr(data-m); position: absolute; left: 12px; top: -7px; font: 600 9px var(--ss-body); color: color-mix(in srgb, var(--cream) 60%, transparent); }
+#lp-mark-3 { top: 16%; } #lp-mark-2 { top: 44%; } #lp-mark-1 { top: 72%; }
+.lp-steam { position: absolute; bottom: 100%; left: 7px; width: 40px; height: 64px; overflow: visible; }
+.lp-steam path { fill: none; stroke: var(--fog); stroke-width: 2.4; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: lp-rise 4.2s ease-in infinite; }
+.lp-steam path:nth-child(2) { animation-delay: 1.4s; }
+.lp-steam path:nth-child(3) { animation-delay: 2.8s; }
+@keyframes lp-rise { 0% { opacity: 0; transform: translateY(12px) scaleX(.7) } 30% { opacity: .55 } 100% { opacity: 0; transform: translateY(-20px) scaleX(1.4) } }
+.lp-mug.cold .lp-steam { display: none; }
+.lp-mug-card { position: absolute; bottom: calc(100% + 66px); right: -110px; width: 196px; padding: 12px 14px; color: var(--soil); background: color-mix(in srgb, var(--cream) 92%, var(--amber)); box-shadow: 0 14px 30px rgba(0,0,0,.5);
+  rotate: 2deg; opacity: 0; translate: 0 6px; pointer-events: none; transition: opacity .2s, translate .2s; font-size: 13px; line-height: 1.5; z-index: 5; }
+html[data-theme="paper"] .lp-mug-card, html[data-theme="paper"] .lp-goal, html[data-theme="paper"] .lp-mug-tag { background: #FFFDF6; color: #2B1D12; }
+.lp-mug:hover .lp-mug-card, .lp-mug:focus-visible .lp-mug-card { opacity: 1; translate: 0 0; }
+.lp-mug-card dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+.lp-mug-card dt { opacity: .75; } .lp-mug-card dd { margin: 0; font-family: var(--ss-display); font-variant-numeric: tabular-nums; text-align: right; }
+.lp-mug-card p { margin: 8px 0 0; font: 700 13px var(--ss-display); text-decoration: underline; text-underline-offset: 3px; }
+/* the tea-bag tag: shows today's minutes; tap it to set your goal */
+.lp-mug-tag { position: absolute; top: 26px; right: calc(100% + 6px); padding: 1px 6px 2px; border: 0; cursor: pointer; white-space: nowrap; font: 700 15px/1.2 Caveat, 'Segoe Print', cursive; color: var(--soil);
+  background: color-mix(in srgb, var(--cream) 90%, var(--amber)); rotate: -5deg; transform-origin: 100% 0; animation: lp-dangle 5s ease-in-out infinite; box-shadow: 0 3px 8px rgba(0,0,0,.4); }
+.lp-mug-tag::before { content: ""; position: absolute; right: -5px; bottom: 100%; width: 1px; height: 28px; background: var(--fog); rotate: 28deg; transform-origin: 0 100%; }
+.lp-mug-tag b { color: #9a4a1c; }
+.lp-mug-tag:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.lp-mug-tag:hover, .lp-mug-tag[aria-expanded="true"] { animation-play-state: paused; }
+@keyframes lp-dangle { 0%, 100% { rotate: -5deg } 50% { rotate: -1deg } }
+.lp-goal { position: absolute; z-index: 6; bottom: calc(100% + 12px); right: -20px; width: 262px; padding: 14px; color: var(--soil); background: color-mix(in srgb, var(--cream) 92%, var(--amber)); box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+.lp-goal-title { margin: 0 0 8px; font: 700 16px var(--ss-display); }
+.lp-goal-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.lp-goal-chips button, .lp-goal-save { font: 600 13px var(--ss-body); color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 4px; padding: 4px 9px; cursor: pointer; }
+.lp-goal-chips button[aria-pressed="true"] { background: var(--soil); color: var(--cream); border-color: var(--soil); }
+.lp-goal-own { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-bottom: 10px; }
+.lp-goal-own input { width: 70px; font: inherit; padding: 4px 6px; border: 1px solid currentColor; border-radius: 4px; background: rgba(255,255,255,.5); color: inherit; }
+.lp-goal-save { background: var(--soil); color: var(--cream); border-color: var(--soil); }
 
 /* the navbar buttons, without emoji */
 .ss-nav-schedule-link { border-radius: 4px; }
@@ -979,9 +1084,12 @@ html[data-theme="paper"] .lp-book:nth-child(4) { background: #6E5A3E; }
   .lp-cord { right: 18px; height: 100px; } .lp-cord::before { height: 64px; } .lp-cord.tug::before, .lp-cord:active::before { height: 80px; } .lp-cord em { top: 92px; font-size: 12px; }
   .lp-desk { padding: 48px 0 130px; }
   .lp-desk-grid { grid-template-columns: 1fr; gap: 44px; }
-  .lp-shelf { min-height: 0; } .lp-book { width: 54px !important; font-size: 15px; } .lp-mug { display: none; }
+  .lp-shelf { min-height: 0; } .lp-book { width: 54px !important; font-size: 15px; } .lp-clock { display: none; }
+  .lp-shelf { padding: 0 6px; gap: 5px; } .lp-book { width: 44px !important; font-size: 14px; } .lp-mug-wrap { margin-left: auto; margin-right: 18px; } .lp-mug { width: 52px; height: 62px; } .lp-mug-tag { font-size: 14px; }
+  .lp-mug-card { right: -18px; } .lp-goal { right: -10px; }
 }
-@media (prefers-reduced-motion: reduce) { .lp-note, .lp-book, .lp-btn, .lp-cord::before { transition: none; } }
+@media (hover: none) { #lp-fx { display: none; } }
+@media (prefers-reduced-motion: reduce) { .lp-note, .lp-book, .lp-btn, .lp-cord::before { transition: none; } .lp-note, .lp-steam path, .lp-tea::before, .lp-mug-tag, .lp-caret::after { animation: none; } .lp-steam path { opacity: .35; } #lp-fx { display: none; } }
 </style>
 
 {% endblock %}
@@ -1040,6 +1148,158 @@ window.ssReady(function () {
       syncCord();
     });
   }
+
+  /* ══ A LIVING ROOM: it greets you, shows your numbers, and moves a little ══ */
+  (function () {
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, root = document.documentElement;
+    function read(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+    function utcDay(d) { return d.toISOString().split('T')[0]; }   /* sessions are saved with this date (see study.js) */
+    var now = new Date(), today = utcDay(now), yday = utcDay(new Date(now.getTime() - 864e5)), hr = now.getHours();
+
+    /* greeting by time of day */
+    var word = hr < 5 || hr >= 22 ? 'Still up' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    var gw = document.getElementById('ss-greet-word'), ge = document.getElementById('ss-greet-end');
+    if (gw) gw.textContent = word; if (ge) ge.textContent = word === 'Still up' ? '?' : '';
+    var kick = document.getElementById('lp-note-kicker');
+    if (kick) kick.textContent = hr >= 5 && hr < 12 ? 'This morning, when you are ready' : hr >= 12 && hr < 17 ? 'This afternoon, when you are ready' : 'Tonight, when you are ready';
+
+    /* the note: your streak and the next planned block today */
+    var st = read('studySyncStreak', { count: 0, last: '' }), streak = st && st.count > 0 && (st.last === today || st.last === yday) ? st.count : 0;
+    var sEl = document.getElementById('lp-streak');
+    if (sEl) { sEl.textContent = ''; if (streak) { var sb = document.createElement('b'); sb.textContent = streak; sEl.append(sb, '-day streak'); } else sEl.textContent = 'Start a streak today'; }
+    var plan = read('studySyncPlanner', {}), DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], cur = hr * 60 + now.getMinutes();
+    var todays = ((plan && plan[DAYS[now.getDay()]]) || []).filter(function (b) { return b && /^\d\d?:\d\d/.test(b.time || ''); });
+    var left = todays.filter(function (b) { var a = b.time.split(':').map(Number); return a[0] * 60 + a[1] >= cur; }).sort(function (a, b) { return a.time.localeCompare(b.time); });
+    var nEl = document.getElementById('lp-next');
+    if (nEl) { nEl.textContent = '';
+      if (left.length) { var a = left[0].time.split(':').map(Number), nb = document.createElement('b'); nb.textContent = left[0].subject || 'Study';
+        nEl.append('Next: ', nb, ', ' + (a[0] % 12 || 12) + ':' + String(a[1]).padStart(2, '0') + (a[0] < 12 ? ' am' : ' pm')); }
+      else nEl.textContent = todays.length ? 'All done for today' : 'Nothing planned today'; }
+
+    /* the mug: today's minutes against your daily goal */
+    var hist = read('studySyncSessionHistory', []), weekFrom = utcDay(new Date(now.getTime() - 6 * 864e5)), todayMin = 0, weekH = 0;
+    (Array.isArray(hist) ? hist : []).forEach(function (s) { var hrs = +s.hours || 0; if (s.date === today) todayMin += hrs * 60; if (s.date >= weekFrom) weekH += hrs; });
+    todayMin = Math.round(todayMin);
+    var mug = document.getElementById('lp-mug'), tea = document.getElementById('lp-tea'), filled = false;
+    function goal() { var g = +(read('studySyncGoals', {}) || {}).daily; return g >= 10 && g <= 720 ? Math.round(g) : 90; }
+    function paintMug() {
+      if (!mug) return; var g = goal(), set = function (id, v) { var e = document.getElementById(id); if (e) e.textContent = v; };
+      set('lp-tag-min', todayMin); set('lp-tag-goal', g); set('lp-c-today', todayMin + ' min'); set('lp-c-goal', g + ' min');
+      set('lp-c-streak', streak + (streak === 1 ? ' day' : ' days')); set('lp-c-week', (Math.round(weekH * 10) / 10) + ' h');
+      [1, 2, 3].forEach(function (k) { var m = document.getElementById('lp-mark-' + k); if (m) m.dataset.m = Math.round(g * k / 3); });
+      mug.classList.toggle('cold', !streak);
+      mug.setAttribute('aria-label', 'Today: ' + todayMin + ' of ' + g + ' minutes studied. Open your stats');
+      if (filled) tea.style.height = Math.min(96, todayMin / g * 84) + '%';
+    }
+    paintMug();
+    function fill() { if (filled || !tea) return; filled = true; paintMug(); }
+    if (mug && !reduce && 'IntersectionObserver' in window) new IntersectionObserver(function (es, ob) { if (es[0].isIntersecting) { fill(); ob.disconnect(); } }, { threshold: .4 }).observe(mug); else fill();
+
+    /* tap the tag to set your daily goal (saved in studySyncGoals, which syncs) */
+    var tag = document.getElementById('lp-mug-tag'), pop = document.getElementById('lp-goal'), gin = document.getElementById('lp-goal-input');
+    if (tag && pop) {
+      var chips = pop.querySelectorAll('[data-goal]');
+      var mark = function (v) { chips.forEach(function (c) { c.setAttribute('aria-pressed', String(+c.dataset.goal === +v)); }); };
+      var openPop = function (open) { pop.hidden = !open; tag.setAttribute('aria-expanded', String(open)); if (open) { gin.value = goal(); mark(goal()); gin.focus(); } };
+      var save = function () { var v = Math.round(+gin.value); if (!(v >= 10 && v <= 720)) { gin.focus(); return; }
+        var g = read('studySyncGoals', {}); if (!g || typeof g !== 'object') g = {}; g.daily = v;
+        try { localStorage.setItem('studySyncGoals', JSON.stringify(g)); } catch (e) { /* storage unavailable */ }
+        paintMug(); openPop(false); tag.focus(); if (window.showToast) window.showToast('Daily goal set to ' + v + ' minutes'); };
+      tag.addEventListener('click', function (e) { e.stopPropagation(); openPop(pop.hidden); });
+      chips.forEach(function (c) { c.addEventListener('click', function () { gin.value = c.dataset.goal; mark(c.dataset.goal); }); });
+      gin.addEventListener('input', function () { mark(gin.value); });
+      gin.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+      document.getElementById('lp-goal-save').addEventListener('click', save);
+      pop.addEventListener('click', function (e) { e.stopPropagation(); });
+      document.addEventListener('click', function () { if (!pop.hidden) openPop(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { openPop(false); tag.focus(); } });
+    }
+
+    /* the desk clock keeps real time */
+    var clock = document.getElementById('lp-clock');
+    if (clock) {
+      var ticks = document.getElementById('lp-clock-ticks');
+      for (var i = 0; i < 12; i++) { var an = i * Math.PI / 6, ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        ln.setAttribute('x1', 33 + Math.sin(an) * 16); ln.setAttribute('y1', 40 - Math.cos(an) * 16); ln.setAttribute('x2', 33 + Math.sin(an) * 18.5); ln.setAttribute('y2', 40 - Math.cos(an) * 18.5); ticks.appendChild(ln); }
+      var hG = clock.querySelector('.lp-clock-h'), mG = clock.querySelector('.lp-clock-m'), sG = clock.querySelector('.lp-clock-s'), secs = null;
+      [hG, mG, sG].forEach(function (g) { g.style.transformOrigin = '33px 40px'; });
+      var tickClock = function () {
+        if (!document.body.contains(clock)) { clearInterval(clockTimer); return; }
+        var d = new Date(), s = d.getSeconds(), m = d.getMinutes() + s / 60, hh = (d.getHours() % 12) + m / 60;
+        secs = secs === null ? s : secs + 1;   /* keeps counting up, so the hand never sweeps backwards at :00 */
+        hG.style.transform = 'rotate(' + hh * 30 + 'deg)'; mG.style.transform = 'rotate(' + m * 6 + 'deg)'; sG.style.transform = 'rotate(' + secs * 6 + 'deg)';
+      };
+      var clockTimer = setInterval(tickClock, 1000); tickClock();
+    }
+
+    /* the heading types itself out, once per visit */
+    var h1 = document.querySelector('.lp-h1'), typed = false;
+    try { typed = sessionStorage.getItem('ssHeroTyped') === '1'; sessionStorage.setItem('ssHeroTyped', '1'); } catch (e) { typed = true; }
+    if (h1 && !typed && !reduce) {
+      h1.setAttribute('aria-label', h1.textContent.trim());
+      var chars = [];
+      (function wrap(node) { Array.prototype.slice.call(node.childNodes).forEach(function (n) {
+        if (n.nodeType === 3) { var frag = document.createDocumentFragment(); n.textContent.split('').forEach(function (c) { var sp = document.createElement('span'); sp.className = 'lp-ch'; sp.setAttribute('aria-hidden', 'true'); sp.textContent = c; frag.appendChild(sp); chars.push(sp); }); n.replaceWith(frag); }
+        else wrap(n); }); })(h1);
+      if (chars.length) {
+        var caret = document.createElement('span'); caret.className = 'lp-caret'; caret.setAttribute('aria-hidden', 'true');
+        h1.classList.add('typing'); chars[0].before(caret); var k = 0;
+        (function next() {
+          if (k >= chars.length) { caret.classList.add('fade'); setTimeout(function () { h1.classList.remove('typing'); caret.remove(); }, 1800); return; }
+          var c = chars[k++]; c.classList.add('on'); c.after(caret);
+          var t = c.textContent; setTimeout(next, 42 + Math.random() * 46 + (t === ',' || t === '.' ? 300 : t === ' ' ? 30 : 0));
+        })();
+      }
+    }
+
+    /* a draft stirs the note now and then */
+    var note = document.getElementById('studyCta');
+    if (note && !reduce) { var draftTimer = setInterval(function () { if (!document.body.contains(note)) { clearInterval(draftTimer); return; } if (note.matches(':hover')) return; note.classList.remove('draft'); void note.offsetWidth; note.classList.add('draft'); }, 13000); }
+
+    /* dust and moths in the lamp light, a cord that swings when brushed, a bulb that flickers when the room light is on */
+    var fx = document.getElementById('lp-fx'), flick = document.getElementById('lp-flick'), cordEl = document.getElementById('lp-cord');
+    if (!fx || reduce || matchMedia('(hover: none)').matches) return;
+    var fc = fx.getContext('2d'), DPR = Math.min(2, window.devicePixelRatio || 1), FW = 0, FH = 0;
+    var tx = innerWidth * .32, ty = innerHeight * .34, lx = tx, ly = ty, px = tx, cordA = 0, cordV = 0, nextFlick = 9, last = performance.now();
+    function size() { FW = innerWidth; FH = innerHeight; fx.width = FW * DPR; fx.height = FH * DPR; fc.setTransform(DPR, 0, 0, DPR, 0, 0); }
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    var motes = []; for (var q = 0; q < 110; q++) motes.push({ x: Math.random(), y: Math.random(), r: rnd(.5, 1.7), vx: rnd(-.006, .006), vy: rnd(-.012, -.002), p: Math.random() * 7 });
+    var moths = [0, 1].map(function (i) { return { x: lx + 40, y: ly + 40, vx: 0, vy: 0, ph: i * 3.1, w: .9 + i * .35 }; });
+    function onMove(e) {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      var vx = e.clientX - px; px = e.clientX; tx = e.clientX; ty = e.clientY;
+      if (cordEl) { var b = cordEl.getBoundingClientRect(); if (Math.abs(px - (b.left + b.width / 2)) < 26 && ty > b.top && ty < b.top + b.height) cordV += Math.max(-1.2, Math.min(1.2, vx * .03)); }
+    }
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('resize', size);
+    if (cordEl) cordEl.addEventListener('click', function () { cordV += .9; if (root.classList.contains('ss-lit')) nextFlick = 1.2; });
+    size();
+    (function frame(nowT) {
+      if (!document.body.contains(fx)) { window.removeEventListener('pointermove', onMove); window.removeEventListener('resize', size); return; }   /* pages swap in place */
+      var dt = Math.min(.05, (nowT - last) / 1000), t = nowT / 1000; last = nowT;
+      if (!document.hidden && dt > 0) {
+        lx += (tx - lx) * Math.min(1, dt * 9); ly += (ty - ly) * Math.min(1, dt * 9);
+        cordV += (-cordA * 30 - cordV * 2.2) * dt; cordA = Math.max(-.6, Math.min(.6, cordA + cordV * dt)); if (cordEl) cordEl.style.transform = 'rotate(' + (cordA * 18).toFixed(2) + 'deg)';
+        var lit = root.classList.contains('ss-lit');
+        if (lit && flick) { nextFlick -= dt; if (nextFlick <= 0) { flick.classList.remove('on'); void flick.offsetWidth; flick.classList.add('on'); nextFlick = rnd(8, 15); } }
+        fc.clearRect(0, 0, FW, FH);
+        var bead = cordEl && cordEl.querySelector('.lp-bead'), bb = bead && bead.getBoundingClientRect(), cx = lit && bb ? bb.left + bb.width / 2 : lx, cy = lit && bb ? bb.top + bb.height / 2 : ly;
+        motes.forEach(function (d) { d.x += d.vx * dt + Math.sin(t * .6 + d.p) * .0004; d.y += d.vy * dt; if (d.y < -.02) { d.y = 1.02; d.x = Math.random(); } if (d.x < 0) d.x = 1; if (d.x > 1) d.x = 0;
+          var X = d.x * FW, Y = d.y * FH, al = lit ? .16 : Math.pow(Math.max(0, 1 - Math.hypot(X - lx, Y - ly) / 270), 1.4) * .85;
+          if (al < .02) return; fc.globalAlpha = al * (.55 + .45 * Math.sin(t * 1.7 + d.p)); fc.fillStyle = '#FFE2A8'; fc.beginPath(); fc.arc(X, Y, d.r, 0, 7); fc.fill(); });
+        fc.globalAlpha = 1;
+        moths.forEach(function (o) {
+          var R = (lit ? 38 : 80) + 26 * Math.sin(t * .4 + o.ph), gx = cx + Math.cos(t * o.w + o.ph) * R, gy = cy + Math.sin(t * o.w * 1.7 + o.ph) * R * .55;
+          o.vx += ((gx - o.x) * 5 + rnd(-260, 260)) * dt; o.vy += ((gy - o.y) * 5 + rnd(-260, 260)) * dt; o.vx *= .9; o.vy *= .9; o.x += o.vx * dt; o.y += o.vy * dt;
+          var flap = Math.abs(Math.sin(t * 26 + o.ph));
+          fc.save(); fc.translate(o.x, o.y); fc.rotate(Math.atan2(o.vy, o.vx) + Math.PI / 2); fc.fillStyle = 'rgba(228,214,190,.88)';
+          [-1, 1].forEach(function (s) { fc.save(); fc.scale(s * (.35 + .65 * flap), 1); fc.beginPath(); fc.ellipse(4.2, -.6, 4.4, 3, -.35, 0, 7); fc.fill(); fc.beginPath(); fc.ellipse(3.2, 2.6, 3, 2.1, .4, 0, 7); fc.fill(); fc.restore(); });
+          fc.fillStyle = 'rgba(120,100,76,.95)'; fc.beginPath(); fc.ellipse(0, .6, 1.2, 3.6, 0, 0, 7); fc.fill(); fc.restore();
+        });
+      }
+      requestAnimationFrame(frame);
+    })(performance.now());
+  })();
   /* ── AVATAR DROPDOWN ── */
 const avWrap = document.getElementById('ss-av-wrap');
 const avBtn  = document.getElementById('ss-avatar');
